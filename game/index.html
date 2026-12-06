@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orison Drift — Chart the Veyra Expanse</title>
+<style>
+  :root{
+    --ink:#e8eef7; --muted:#93a3bb; --faint:#5d6d87;
+    --panel:rgba(13,20,34,.88); --panel2:rgba(19,29,48,.92);
+    --line:rgba(122,162,214,.28); --line2:rgba(122,162,214,.14);
+    --cyan:#5fd4e6; --amber:#f4b95d; --green:#7fe0a8; --red:#f2837a; --violet:#b79bf0;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#04070f;color:var(--ink);
+    font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,sans-serif;}
+  #app{display:flex;height:100vh;width:100vw}
+  /* ---- stage ---- */
+  #stage{position:relative;flex:1 1 auto;min-width:0;background:#04070f}
+  #game{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+  /* ---- top resource bar ---- */
+  #topbar{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:10px;
+    padding:10px 14px;background:linear-gradient(180deg,rgba(4,8,16,.92),rgba(4,8,16,0));pointer-events:none;z-index:5}
+  .brand{font-size:13px;letter-spacing:.34em;font-weight:700;color:var(--ink);white-space:nowrap}
+  .brand small{display:block;letter-spacing:.18em;font-size:9px;color:var(--cyan);font-weight:600;margin-top:2px}
+  .chip{display:flex;align-items:center;gap:7px;background:var(--panel);border:1px solid var(--line);
+    border-radius:8px;padding:6px 10px;font-size:12px;white-space:nowrap}
+  .chip b{font-size:13px}
+  .chip .lab{color:var(--muted);letter-spacing:.12em;font-size:10px;font-weight:700}
+  .bar{width:74px;height:7px;border-radius:4px;background:rgba(255,255,255,.10);overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:4px;background:var(--cyan);transition:width .25s}
+  .bar.fuel i{background:linear-gradient(90deg,#e08a3c,var(--amber))}
+  .bar.hull i{background:linear-gradient(90deg,#3fae72,var(--green))}
+  .bar.low i{background:var(--red)}
+  #topbar .spacer{flex:1}
+  .iconbtn{pointer-events:auto;background:var(--panel);border:1px solid var(--line);color:var(--ink);
+    border-radius:8px;padding:6px 10px;font-size:12px;cursor:pointer}
+  .iconbtn:hover{border-color:var(--cyan)}
+  /* ---- controls hint ---- */
+  #hints{position:absolute;left:14px;bottom:12px;z-index:5;background:var(--panel);border:1px solid var(--line2);
+    border-radius:8px;padding:7px 11px;font-size:11px;color:var(--muted);line-height:1.7}
+  #hints b{color:var(--ink);background:rgba(255,255,255,.08);border:1px solid var(--line2);border-radius:4px;padding:0 5px;font-weight:600}
+  /* ---- sidebar ---- */
+  #side{flex:0 0 372px;display:flex;flex-direction:column;gap:10px;padding:12px 12px 12px 4px;
+    background:linear-gradient(270deg,#060b16,#05080f);z-index:6;min-height:0}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .card h2{margin:0 0 6px;font-size:10px;letter-spacing:.26em;color:var(--cyan);font-weight:700}
+  .card h3{margin:0 0 4px;font-size:17px;font-weight:650}
+  .card p{margin:4px 0;font-size:12.5px;line-height:1.55;color:#c6d2e4}
+  .card .sub{color:var(--muted);font-size:11.5px;letter-spacing:.06em}
+  #mission .goal{font-size:12.5px;line-height:1.55;color:#c6d2e4}
+  #beaconrow{display:flex;gap:5px;margin-top:8px}
+  .pip{width:22px;height:22px;border-radius:50%;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;
+    font-size:10px;color:var(--faint);background:rgba(255,255,255,.03)}
+  .pip.on{background:rgba(244,185,93,.18);border-color:var(--amber);color:var(--amber)}
+  .actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+  .btn{background:#16263f;border:1px solid var(--line);color:var(--ink);border-radius:8px;
+    padding:8px 12px;font-size:12.5px;cursor:pointer;font-weight:600}
+  .btn:hover:not(:disabled){border-color:var(--cyan);background:#1b3050}
+  .btn.primary{background:#7a4d16;border-color:var(--amber);color:#ffe9bd}
+  .btn.primary:hover:not(:disabled){background:#96631d}
+  .btn:disabled{opacity:.38;cursor:default}
+  .tag{display:inline-block;font-size:10px;letter-spacing:.14em;padding:2px 7px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin-right:5px}
+  .tag.beacon{color:var(--amber);border-color:rgba(244,185,93,.5)}
+  .tag.done{color:var(--green);border-color:rgba(127,224,168,.5)}
+  /* ---- log ---- */
+  #logcard{flex:1 1 auto;display:flex;flex-direction:column;min-height:120px}
+  #log{flex:1;overflow-y:auto;margin:2px -4px 0;padding:0 4px;scrollbar-width:thin}
+  .entry{border-left:2px solid var(--line);padding:5px 0 5px 10px;margin:0 0 7px}
+  .entry .t{font-size:12.5px;line-height:1.45;color:#dbe5f2}
+  .entry .m{font-size:10px;color:var(--faint);letter-spacing:.1em;margin-top:1px}
+  .entry.good{border-color:var(--green)} .entry.good .t{color:#c9f2da}
+  .entry.bad{border-color:var(--red)} .entry.bad .t{color:#f6cfcb}
+  .entry.beacon{border-color:var(--amber)} .entry.beacon .t{color:#ffe9bd}
+  /* ---- overlays ---- */
+  .overlay{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at 50% 42%,rgba(10,20,38,.55),rgba(3,6,12,.88) 75%)}
+  .sheet{max-width:620px;width:calc(100% - 60px);text-align:center;padding:38px 44px;background:var(--panel2);
+    border:1px solid var(--line);border-radius:18px;box-shadow:0 30px 80px rgba(0,0,0,.55)}
+  .sheet .kicker{font-size:11px;letter-spacing:.4em;color:var(--cyan);font-weight:700}
+  .sheet h1{font-size:52px;margin:10px 0 4px;letter-spacing:.12em;font-weight:800;line-height:1.05}
+  .sheet h1 span{color:var(--amber)}
+  .sheet .story{font-size:14.5px;line-height:1.65;color:#c6d2e4;margin:12px auto 6px;max-width:480px}
+  .sheet .cols{display:flex;gap:10px;justify-content:center;margin:16px 0 4px;flex-wrap:wrap}
+  .sheet .col{flex:1;min-width:130px;border:1px solid var(--line2);border-radius:10px;padding:10px;font-size:12px;color:var(--muted);line-height:1.6}
+  .sheet .col b{display:block;color:var(--ink);font-size:12px;letter-spacing:.14em;margin-bottom:3px}
+  .bigbtn{margin-top:20px;background:#7a4d16;border:1px solid var(--amber);color:#ffe9bd;font-size:15px;font-weight:700;
+    letter-spacing:.14em;border-radius:10px;padding:13px 34px;cursor:pointer}
+  .bigbtn:hover{background:#96631d}
+  .hidden{display:none !important}
+  #status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  /* hazard modal */
+  #hazard{z-index:30}
+  #hazard .sheet{max-width:520px;border-color:rgba(242,131,122,.55)}
+  #hazard h1{font-size:30px;letter-spacing:.06em}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="game" aria-label="Orison Drift star map: fly the survey skiff between the sites of the Veyra Expanse"></canvas>
+    <div id="topbar">
+      <div class="brand">ORISON DRIFT<small>CHART THE VEYRA EXPANSE</small></div>
+      <div class="chip"><span class="lab">FUEL</span><span class="bar fuel" id="fuelbar"><i></i></span><b id="fuel">100</b></div>
+      <div class="chip"><span class="lab">HULL</span><span class="bar hull" id="hullbar"><i></i></span><b id="hull">100</b></div>
+      <div class="chip"><span class="lab">SALVAGE</span><b id="salvage">0</b></div>
+      <div class="chip"><span class="lab">DATA</span><b id="data">0</b></div>
+      <div class="chip"><span class="lab">BEACONS</span><b id="beacons">0 / 7</b></div>
+      <div class="chip"><span class="lab">SOL</span><b id="sol">1</b></div>
+      <div class="spacer"></div>
+      <button class="iconbtn" id="soundbtn" title="Toggle sound (M)">♪ Sound on</button>
+      <button class="iconbtn" id="pausebtn" title="Pause (P)">❚❚ Pause</button>
+    </div>
+    <div id="hints">
+      <b>Click</b> a site to set course &nbsp;·&nbsp; <b>W A S D</b> / arrows to fly &nbsp;·&nbsp; <b>E</b> survey docked site<br>
+      <b>F</b> refit fuel (10 salvage → 25 fuel) &nbsp;·&nbsp; <b>G</b> patch hull (15 salvage → 20 hull) &nbsp;·&nbsp; <b>P</b> pause
+    </div>
+
+    <div class="overlay" id="title">
+      <div class="sheet">
+        <div class="kicker">A SURVEY OF THE VEYRA EXPANSE</div>
+        <h1>ORISON <span>DRIFT</span></h1>
+        <p class="story">Seven Dawn Beacons went dark when the Veyra Expanse tore itself loose from the charts.
+        You fly the survey skiff <b>Orison</b> — the only hull small enough to thread the drift.
+        Reach the lost sites, survey them, bring every beacon home. Mind your fuel: the Expanse does not tow.</p>
+        <div class="cols">
+          <div class="col"><b>FLY</b>Click a site to set course, or steer with WASD / arrow keys. Every league burns fuel.</div>
+          <div class="col"><b>SURVEY</b>Dock and survey each site for discoveries, salvage and data — and its beacon, if it holds one.</div>
+          <div class="col"><b>SURVIVE</b>Trade salvage for fuel and hull patches. Answer hazards with care. Recover all 7 beacons to win.</div>
+        </div>
+        <button class="bigbtn" id="startbtn">BEGIN THE SURVEY</button>
+      </div>
+    </div>
+
+    <div class="overlay hidden" id="endscreen">
+      <div class="sheet">
+        <div class="kicker" id="endkicker">SURVEY COMPLETE</div>
+        <h1 id="endtitle">THE EXPANSE, <span>CHARTED</span></h1>
+        <p class="story" id="endstory"></p>
+        <div class="cols" id="endstats"></div>
+        <button class="bigbtn" id="againbtn">FLY IT AGAIN</button>
+      </div>
+    </div>
+
+    <div class="overlay hidden" id="hazard">
+      <div class="sheet">
+        <div class="kicker" style="color:var(--red)">HAZARD</div>
+        <h1 id="hazardtitle"></h1>
+        <p class="story" id="hazardtext"></p>
+        <div class="actions" style="justify-content:center" id="hazardbtns"></div>
+      </div>
+    </div>
+  </div>
+
+  <aside id="side">
+    <div class="card" id="mission">
+      <h2>MISSION</h2>
+      <div class="goal">Recover the <b>7 Dawn Beacons</b> scattered across the Veyra Expanse and chart every site you visit.</div>
+      <div id="beaconrow"></div>
+    </div>
+    <div class="card" id="sitecard">
+      <h2 id="sitekind">NOW DOCKED</h2>
+      <h3 id="sitename">Port Sable</h3>
+      <div class="sub" id="sitesub"></div>
+      <p id="sitebody"></p>
+      <div id="sitetags"></div>
+      <div class="actions" id="siteactions"></div>
+    </div>
+    <div class="card" id="logcard">
+      <h2>DISCOVERY LOG — SKIFF ORISON</h2>
+      <div id="log"></div>
+    </div>
+  </aside>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
